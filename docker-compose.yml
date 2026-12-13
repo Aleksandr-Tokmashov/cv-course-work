@@ -1,0 +1,44 @@
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    command: mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow/artifacts
+    ports: ["5000:5000"]
+    volumes: ["./mlruns:/mlflow"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  download:
+    build: .
+    profiles: ["tools"]
+    entrypoint: ["python", "scripts/download_data.py"]
+    environment:
+      DATASET_VARIANT: compressed_jpg
+      DATA_DIR: /app/data/raw
+      ARCHIVE_PATH: /app/data/gwhd2021jpg.zip
+    volumes: ["./data:/app/data"]
+
+  train:
+    build: .
+    profiles: ["train"]
+    entrypoint: ["python", "scripts/train.py"]
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    environment:
+      DATA_DIR: /app/data/raw
+      OUTPUT_DIR: /app/artifacts
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      TORCH_HOME: /app/artifacts/torch_cache
+    volumes: ["./data:/app/data", "./artifacts:/app/artifacts"]
+
+  api:
+    build: .
+    command: ["uvicorn", "wheat_fcos.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    environment:
+      CHECKPOINT: /app/artifacts/best/model.pt
+      IMAGE_SIZE: "512"
+    volumes: ["./artifacts:/app/artifacts:ro"]
