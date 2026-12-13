@@ -6,7 +6,8 @@ import os
 
 import torch
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
-from PIL import Image, UnidentifiedImageError
+from fastapi.responses import StreamingResponse
+from PIL import Image, ImageDraw, UnidentifiedImageError
 
 from .inference import decode, preprocess_image
 from .model import FCOS
@@ -32,6 +33,36 @@ def load_model() -> None:
     checkpoint_run_id = checkpoint.get("run_id")
 
 
+async def _read_image(file: UploadFile) -> Image.Image:
+    if file.content_type not in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
+        raise HTTPException(status_code=415, detail="Upload a PNG, JPEG, or WEBP image")
+    raw = await file.read(20 * 1024 * 1024 + 1)
+    if len(raw) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Image is larger than 20 MiB")
+    try:
+        return Image.open(io.BytesIO(raw)).convert("RGB")
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(status_code=400, detail="File is not a valid image")
+
+
+def _predict_image(image: Image.Image, score_threshold: float, max_detections: int):
+    if model is None:
+        raise HTTPException(status_code=503, detail="Model is not loaded")
+    width, height = image.size
+    tensor, _ = preprocess_image(image, image_size)
+    with torch.inference_mode():
+        prediction = decode(model(tensor.unsqueeze(0).to(device)), image_size,
+                            score_threshold=score_threshold, max_detections=max_detections)[0]
+    sx, sy = width / image_size, height / image_size
+    detections = []
+    for box, score in zip(prediction["boxes"].cpu().tolist(), prediction["scores"].cpu().tolist()):
+        x1, y1, x2, y2 = box
+        detections.append({"class_id": 1, "class_name": "wheat_head", "confidence": round(score, 6),
+                           "bbox_xyxy": [round(x1 * sx, 2), round(y1 * sy, 2),
+                                         round(x2 * sx, 2), round(y2 * sy, 2)]})
+    return detections
+
+
 @app.get("/health")
 def health():
     if model is None:
@@ -45,26 +76,41 @@ async def predict(file: UploadFile = File(...), score_threshold: float = Query(0
                   max_detections: int = Query(300, ge=1, le=1000)):
     if model is None:
         raise HTTPException(status_code=503, detail="Model is not loaded")
-    if file.content_type not in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
-        raise HTTPException(status_code=415, detail="Upload a PNG, JPEG, or WEBP image")
-    raw = await file.read(20 * 1024 * 1024 + 1)
-    if len(raw) > 20 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Image is larger than 20 MiB")
-    try:
-        image = Image.open(io.BytesIO(raw)).convert("RGB")
-    except (UnidentifiedImageError, OSError):
-        raise HTTPException(status_code=400, detail="File is not a valid image")
+    image = await _read_image(file)
     width, height = image.size
-    tensor, _ = preprocess_image(image, image_size)
-    with torch.inference_mode():
-        prediction = decode(model(tensor.unsqueeze(0).to(device)), image_size,
-                            score_threshold=score_threshold, max_detections=max_detections)[0]
-    sx, sy = width / image_size, height / image_size
-    detections = []
-    for box, score in zip(prediction["boxes"].cpu().tolist(), prediction["scores"].cpu().tolist()):
-        x1, y1, x2, y2 = box
-        detections.append({"class_id": 1, "class_name": "wheat_head", "confidence": round(score, 6),
-                           "bbox_xyxy": [round(x1 * sx, 2), round(y1 * sy, 2),
-                                         round(x2 * sx, 2), round(y2 * sy, 2)]})
+    detections = _predict_image(image, score_threshold, max_detections)
     return {"image_width": width, "image_height": height, "detections": detections,
             "experiment_run_id": checkpoint_run_id}
+
+
+@app.post("/predict/visualize")
+async def predict_visualization(
+    file: UploadFile = File(...),
+    score_threshold: float = Query(0.25, ge=0.0, le=1.0),
+    max_detections: int = Query(300, ge=1, le=1000),
+):
+    image = await _read_image(file)
+    detections = _predict_image(image, score_threshold, max_detections)
+
+    draw = ImageDraw.Draw(image)
+    line_width = max(2, round(min(image.size) / 512 * 2))
+    for detection in detections:
+        x1, y1, x2, y2 = detection["bbox_xyxy"]
+        color = (0, 220, 80)
+        draw.rectangle((x1, y1, x2, y2), outline=color, width=line_width)
+        label = f"wheat_head {detection['confidence']:.2f}"
+        text_box = draw.textbbox((x1, y1), label)
+        text_height = text_box[3] - text_box[1]
+        label_top = max(0, y1 - text_height - 4)
+        text_box = draw.textbbox((x1, label_top), label)
+        draw.rectangle(text_box, fill=color)
+        draw.text((x1, label_top), label, fill=(0, 0, 0))
+
+    output = io.BytesIO()
+    image.save(output, format="JPEG", quality=92)
+    output.seek(0)
+    return StreamingResponse(
+        output,
+        media_type="image/jpeg",
+        headers={"Content-Disposition": 'inline; filename="wheat-detections.jpg"'},
+    )

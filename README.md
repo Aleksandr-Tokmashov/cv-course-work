@@ -153,14 +153,22 @@ curl http://localhost:8000/health
 
 API принимает PNG/JPEG/WEBP до 20 MiB. Swagger UI доступен по адресу [http://localhost:8000/docs](http://localhost:8000/docs).
 
-Пример запроса:
+JSON запрос с координатами рамок:
 
 ```bash
 curl -X POST 'http://localhost:8000/predict?score_threshold=0.15' \
   -F 'file=@path/to/image.jpg'
 ```
 
-Ответ содержит исходный размер изображения, список обнаружений с классом, confidence и координатами `bbox_xyxy` в пикселях исходного снимка, а также MLflow run ID. API не запускает обучение.
+Чтобы получить само изображение с зелёными рамками и confidence-оценками, вызовите `POST /predict/visualize`:
+
+```bash
+curl -X POST 'http://localhost:8000/predict/visualize?score_threshold=0.15' \
+  -F 'file=@path/to/image.jpg' --output prediction.jpg
+xdg-open prediction.jpg
+```
+
+Оба endpoint принимают одинаковые параметры `score_threshold` и `max_detections`. `/predict` возвращает JSON с исходным размером, рамками `bbox_xyxy` и MLflow run ID; `/predict/visualize` — JPEG с отрисованными детекциями. API не запускает обучение.
 
 Чтобы использовать ResNet-18 checkpoint, укажите в `docker-compose.yml` для сервиса `api` переменную `CHECKPOINT` со значением `/app/artifacts/experiment_resnet18/best/model.pt`, затем пересоздайте контейнер:
 
