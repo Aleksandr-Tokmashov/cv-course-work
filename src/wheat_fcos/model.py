@@ -1,4 +1,4 @@
-"""Compact FCOS detector: residual backbone, FPN, and three prediction heads."""
+"""Компактный детектор FCOS: residual-backbone, FPN и три головы предсказаний."""
 from __future__ import annotations
 
 import torch
@@ -33,7 +33,7 @@ class ResidualBlock(nn.Module):
 
 
 class TinyResidualBackbone(nn.Module):
-    """Four-stage ResNet-like backbone with output channels 64, 128, 256, 512."""
+    """Backbone из четырёх стадий в стиле ResNet с 64, 128, 256 и 512 выходными каналами."""
     def __init__(self):
         super().__init__()
         self.stem = nn.Sequential(ConvNormAct(3, 32, 3, 2), ConvNormAct(32, 64, 3, 2))
@@ -44,14 +44,14 @@ class TinyResidualBackbone(nn.Module):
 
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         x = self.stem(x)
-        c3 = self.stage3(self.stage2(x))  # stride 8
-        c4 = self.stage4(c3)              # stride 16
-        c5 = self.stage5(c4)              # stride 32
+        c3 = self.stage3(self.stage2(x))  # шаг карты признаков: 8 пикселей
+        c4 = self.stage4(c3)              # шаг карты признаков: 16 пикселей
+        c5 = self.stage5(c4)              # шаг карты признаков: 32 пикселя
         return c3, c4, c5
 
 
 class ResNet18Backbone(nn.Module):
-    """TorchVision ResNet-18 feature stages used only in the transfer-learning experiment."""
+    """Стадии готовой TorchVision ResNet-18 для эксперимента с transfer learning."""
     def __init__(self, pretrained: bool = False):
         super().__init__()
         from torchvision.models import ResNet18_Weights, resnet18
@@ -67,9 +67,9 @@ class ResNet18Backbone(nn.Module):
     def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         x = self.stem(x)
         x = self.layer1(x)
-        c3 = self.layer2(x)  # stride 8, 128 channels
-        c4 = self.layer3(c3) # stride 16, 256 channels
-        c5 = self.layer4(c4) # stride 32, 512 channels
+        c3 = self.layer2(x)  # шаг 8, 128 каналов
+        c4 = self.layer3(c3) # шаг 16, 256 каналов
+        c5 = self.layer4(c4) # шаг 32, 512 каналов
         return c3, c4, c5
 
 
@@ -83,7 +83,7 @@ class PredictionTower(nn.Module):
 
 
 class FCOS(nn.Module):
-    """Single-class anchor-free FCOS. Outputs raw feature-map predictions."""
+    """Одноклассовый anchor-free FCOS. Возвращает исходные предсказания карт признаков."""
     strides = (8, 16, 32, 64, 128)
     size_ranges = ((0, 64), (64, 128), (128, 256), (256, 512), (512, 1e8))
 
@@ -96,7 +96,7 @@ class FCOS(nn.Module):
         elif backbone == "resnet18":
             self.backbone = ResNet18Backbone(pretrained=pretrained_backbone)
         else:
-            raise ValueError(f"Unsupported backbone: {backbone}")
+            raise ValueError(f"Не поддерживается backbone: {backbone}")
         self.backbone_name = backbone
         self.pretrained_backbone = pretrained_backbone
         self.lateral3 = nn.Conv2d(128, channels, 1)
@@ -123,7 +123,7 @@ class FCOS(nn.Module):
                 nn.init.normal_(module.weight, std=0.01)
                 if module.bias is not None:
                     nn.init.zeros_(module.bias)
-        # Rare-class prior stabilizes focal-loss training from scratch.
+        # Начальная вероятность редкого класса стабилизирует обучение focal loss с нуля.
         nn.init.constant_(self.cls_logits.bias, -4.595)
 
     def forward(self, images: torch.Tensor) -> list[dict[str, torch.Tensor]]:

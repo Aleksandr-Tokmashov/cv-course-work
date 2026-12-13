@@ -1,4 +1,4 @@
-"""HTTP inference service for a trained FCOS checkpoint."""
+"""HTTP-сервис для инференса с обученным checkpoint модели FCOS."""
 from __future__ import annotations
 
 import io
@@ -24,7 +24,7 @@ def load_model() -> None:
     global model, image_size, checkpoint_run_id
     checkpoint_path = os.getenv("CHECKPOINT", "artifacts/best/model.pt")
     if not os.path.isfile(checkpoint_path):
-        raise RuntimeError(f"Model checkpoint not found: {checkpoint_path}. Train the model first.")
+        raise RuntimeError(f"Файл весов модели не найден: {checkpoint_path}. Сначала обучите модель.")
     checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
     model = FCOS(**checkpoint.get("model_config", {})).to(device)
     model.load_state_dict(checkpoint["model_state"])
@@ -35,19 +35,19 @@ def load_model() -> None:
 
 async def _read_image(file: UploadFile) -> Image.Image:
     if file.content_type not in ("image/png", "image/jpeg", "image/jpg", "image/webp"):
-        raise HTTPException(status_code=415, detail="Upload a PNG, JPEG, or WEBP image")
+        raise HTTPException(status_code=415, detail="Загрузите изображение в формате PNG, JPEG или WEBP")
     raw = await file.read(20 * 1024 * 1024 + 1)
     if len(raw) > 20 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Image is larger than 20 MiB")
+        raise HTTPException(status_code=413, detail="Размер изображения превышает 20 МиБ")
     try:
         return Image.open(io.BytesIO(raw)).convert("RGB")
     except (UnidentifiedImageError, OSError):
-        raise HTTPException(status_code=400, detail="File is not a valid image")
+        raise HTTPException(status_code=400, detail="Файл не является корректным изображением")
 
 
 def _predict_image(image: Image.Image, score_threshold: float, max_detections: int):
     if model is None:
-        raise HTTPException(status_code=503, detail="Model is not loaded")
+        raise HTTPException(status_code=503, detail="Модель не загружена")
     width, height = image.size
     tensor, _ = preprocess_image(image, image_size)
     with torch.inference_mode():
@@ -66,7 +66,7 @@ def _predict_image(image: Image.Image, score_threshold: float, max_detections: i
 @app.get("/health")
 def health():
     if model is None:
-        raise HTTPException(status_code=503, detail="Model is not loaded")
+        raise HTTPException(status_code=503, detail="Модель не загружена")
     return {"status": "ready", "device": str(device), "image_size": image_size,
             "experiment_run_id": checkpoint_run_id}
 
@@ -75,7 +75,7 @@ def health():
 async def predict(file: UploadFile = File(...), score_threshold: float = Query(0.25, ge=0.0, le=1.0),
                   max_detections: int = Query(300, ge=1, le=1000)):
     if model is None:
-        raise HTTPException(status_code=503, detail="Model is not loaded")
+        raise HTTPException(status_code=503, detail="Модель не загружена")
     image = await _read_image(file)
     width, height = image.size
     detections = _predict_image(image, score_threshold, max_detections)

@@ -1,4 +1,4 @@
-"""Training losses and detection metrics for the educational FCOS model."""
+"""Функции потерь и метрики детекции для учебной реализации FCOS."""
 from __future__ import annotations
 
 import math
@@ -109,7 +109,7 @@ def evaluate(model: torch.nn.Module, loader, device: torch.device, image_size: i
     records: list[tuple[float, bool]] = []
     total_gt = 0
     count_abs_error = 0.0
-    for images, targets in tqdm(loader, desc="Validation", unit="batch", dynamic_ncols=True):
+    for images, targets in tqdm(loader, desc="Проверка", unit="пакет", dynamic_ncols=True):
         images = images.to(device)
         pred_batch = decode(model(images), image_size, score_threshold=score_threshold)
         for pred, target in zip(pred_batch, targets):
@@ -158,7 +158,7 @@ def train_epoch(model, loader, optimizer, device, scaler=None, amp: bool = False
     model.train()
     sums = {"classification": 0.0, "box": 0.0, "centerness": 0.0}
     batches = 0
-    progress = tqdm(loader, desc="Train", unit="batch", dynamic_ncols=True)
+    progress = tqdm(loader, desc="Обучение", unit="пакет", dynamic_ncols=True)
     for images, targets in progress:
         images = images.to(device)
         optimizer.zero_grad(set_to_none=True)

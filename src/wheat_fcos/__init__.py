@@ -1,1 +1,1 @@
-"""Educational FCOS implementation for wheat head detection."""
+"""Учебная реализация FCOS для детекции колосьев пшеницы."""

@@ -13,7 +13,7 @@ def row_boxes(value: str) -> int:
 
 
 def main():
-    p = argparse.ArgumentParser(description="Summarize official GWHD splits and check overlap")
+    p = argparse.ArgumentParser(description="Сводка официальных split-ов GWHD и проверка их пересечений")
     p.add_argument("--data-dir", default="data/raw")
     args = p.parse_args()
     root = Path(args.data_dir)
@@ -21,7 +21,7 @@ def main():
     for split in ("train", "val", "test"):
         files = list(root.rglob(f"competition_{split}.csv"))
         if not files:
-            raise FileNotFoundError(f"competition_{split}.csv not found in {root}")
+            raise FileNotFoundError(f"Файл competition_{split}.csv не найден в {root}")
         with files[0].open(newline="", encoding="utf-8-sig") as handle:
             rows = list(csv.DictReader(handle))
         names = [Path(row["image_name"]).stem for row in rows]
@@ -42,7 +42,7 @@ def main():
     report["overlaps"] = overlaps
     print(json.dumps(report, indent=2, ensure_ascii=False))
     if any(v["count"] for v in overlaps.values()):
-        raise SystemExit("Split overlap detected; do not train/evaluate until it is resolved.")
+        raise SystemExit("Найдены пересечения между split-ами; устраните их перед обучением или оценкой модели.")
 
 
 if __name__ == "__main__":

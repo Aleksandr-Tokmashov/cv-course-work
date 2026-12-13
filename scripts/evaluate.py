@@ -67,7 +67,7 @@ def save_examples(model, dataset, device, image_size, out_dir, limit=12):
 
 
 def main():
-    p = argparse.ArgumentParser(description="Evaluate a saved FCOS checkpoint")
+    p = argparse.ArgumentParser(description="Оценка сохранённого checkpoint FCOS")
     p.add_argument("--data-dir", default=os.getenv("DATA_DIR", "data/raw"))
     p.add_argument("--split", choices=("val", "test"), default="test")
     p.add_argument("--checkpoint", default=os.getenv("CHECKPOINT", "artifacts/best/model.pt"))

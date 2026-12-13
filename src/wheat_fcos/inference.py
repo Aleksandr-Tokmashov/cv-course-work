@@ -1,4 +1,4 @@
-"""FCOS decoding, lightweight class-agnostic NMS, and prediction helper."""
+"""Декодирование FCOS, облегчённый NMS без разделения по классам и инференс."""
 from __future__ import annotations
 
 import torch

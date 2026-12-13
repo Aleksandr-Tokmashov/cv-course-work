@@ -1,4 +1,4 @@
-"""Compare FCOS confidence thresholds on one validation pass."""
+"""Сравнение порогов confidence FCOS за один проход по выборке."""
 from __future__ import annotations
 
 import argparse
@@ -37,7 +37,7 @@ def metrics_at_threshold(records, total_gt: int, count_abs_error: float, image_c
 
 @torch.no_grad()
 def main():
-    parser = argparse.ArgumentParser(description="Sweep FCOS confidence thresholds on validation data")
+    parser = argparse.ArgumentParser(description="Сравнение порогов confidence FCOS на validation")
     parser.add_argument("--data-dir", default=os.getenv("DATA_DIR", "data/raw"))
     parser.add_argument("--checkpoint", default=os.getenv("CHECKPOINT", "artifacts/best/model.pt"))
     parser.add_argument("--split", choices=("val", "test"), default="val")
@@ -46,7 +46,7 @@ def main():
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
     if not args.thresholds or any(value < 0 or value > 1 for value in args.thresholds):
-        raise ValueError("Thresholds must be between 0 and 1")
+        raise ValueError("Пороги должны находиться в диапазоне от 0 до 1")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
@@ -64,7 +64,7 @@ def main():
     count_errors = {threshold: 0.0 for threshold in thresholds}
     total_gt = 0
 
-    for images, targets in tqdm(loader, desc=f"Threshold sweep ({args.split})", unit="batch", dynamic_ncols=True):
+    for images, targets in tqdm(loader, desc=f"Подбор порога ({args.split})", unit="пакет", dynamic_ncols=True):
         predictions = decode(model(images.to(device)), image_size, score_threshold=min_threshold)
         for prediction, target in zip(predictions, targets):
             gt = target["boxes"].to(device)

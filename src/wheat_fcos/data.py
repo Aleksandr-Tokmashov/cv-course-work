@@ -1,4 +1,3 @@
-"""GWHD 2021 CSV loader and deterministic image transforms."""
 from __future__ import annotations
 
 import csv
@@ -22,7 +21,7 @@ def parse_boxes(value: str) -> list[list[float]]:
     for item in value.split(";"):
         coords = [float(v) for v in re.split(r"[\s,]+", item.strip().strip("[]")) if v]
         if len(coords) != 4:
-            raise ValueError(f"Expected four box coordinates, got {item!r}")
+            raise ValueError(f"Ожидались четыре координаты рамки, получено: {item!r}")
         x1, y1, x2, y2 = coords
         if x2 > x1 and y2 > y1:
             boxes.append([x1, y1, x2, y2])
@@ -38,12 +37,12 @@ class GWHDataset(Dataset):
         self.augment = augment and split == "train"
         csv_candidates = list(self.root.rglob(f"competition_{split}.csv"))
         if not csv_candidates:
-            raise FileNotFoundError(f"competition_{split}.csv not found under {self.root}; run download_data.py")
+            raise FileNotFoundError(f"Файл competition_{split}.csv не найден в {self.root}; сначала запустите scripts/download_data.py")
         self.csv_path = csv_candidates[0]
         self.image_root = self.csv_path.parent
         rows = list(csv.DictReader(self.csv_path.open(newline="", encoding="utf-8-sig")))
         if not rows:
-            raise ValueError(f"No annotations in {self.csv_path}")
+            raise ValueError(f"В файле разметки нет записей: {self.csv_path}")
         image_paths = [*self.root.rglob("*.png"), *self.root.rglob("*.jpg"), *self.root.rglob("*.jpeg")]
         names = {Path(p).stem: p for p in image_paths}
         merged_boxes: dict[Path, list[list[float]]] = {}
@@ -51,7 +50,6 @@ class GWHDataset(Dataset):
             name = Path(row.get("image_name", "")).stem
             path = names.get(name)
             if path is None:
-                # Some copies put image_name with extension or in a subdirectory.
                 for suffix in (".png", ".jpg", ".jpeg"):
                     candidate = self.image_root / "images" / f"{name}{suffix}"
                     if candidate.is_file():
@@ -61,14 +59,13 @@ class GWHDataset(Dataset):
                 continue
             resolved_path = Path(path)
             merged_boxes.setdefault(resolved_path, []).extend(parse_boxes(row.get("BoxesString", "")))
-        # A few GWHD CSVs repeat an image_name with disjoint box groups.
-        # Merge those rows into one image target so omitted boxes do not become false negatives.
+
         self.samples = []
         for path, boxes in merged_boxes.items():
             unique_boxes = list(dict.fromkeys(tuple(box) for box in boxes))
             self.samples.append((path, [list(box) for box in unique_boxes]))
         if not self.samples:
-            raise FileNotFoundError(f"No annotated PNG/JPEG images matched rows in {self.csv_path}")
+            raise FileNotFoundError(f"Не найдены PNG/JPEG-изображения, соответствующие разметке {self.csv_path}")
 
     def __len__(self) -> int:
         return len(self.samples)

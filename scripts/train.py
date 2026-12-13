@@ -20,7 +20,7 @@ from wheat_fcos.model import FCOS
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="Train the educational FCOS model on GWHD 2021")
+    p = argparse.ArgumentParser(description="Обучение учебной реализации FCOS на GWHD 2021")
     p.add_argument("--data-dir", default=os.getenv("DATA_DIR", "data/raw"))
     p.add_argument("--output-dir", default=os.getenv("OUTPUT_DIR", "artifacts"))
     p.add_argument("--epochs", type=int, default=30)
@@ -31,21 +31,21 @@ def parse_args():
     p.add_argument("--weight-decay", type=float, default=1e-4)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--backbone", choices=("tiny", "resnet18"), default="tiny",
-                   help="tiny is the project-written baseline; resnet18 is the transfer-learning experiment")
+                   help="tiny — собственная базовая модель проекта; resnet18 — эксперимент с transfer learning")
     p.add_argument("--pretrained-backbone", action="store_true",
-                   help="initialize the resnet18 experiment from ImageNet weights")
+                   help="инициализировать ResNet-18 весами ImageNet")
     p.add_argument("--resume-from", type=Path, default=None,
-                   help="Resume from a checkpoint; --epochs is the final total epoch number")
-    p.add_argument("--max-train-images", type=int, default=0, help="0 uses the full official train split")
-    p.add_argument("--max-val-images", type=int, default=0, help="0 uses the full official validation split")
-    p.add_argument("--amp", action="store_true", help="mixed precision (recommended on CUDA)")
+                   help="продолжить обучение из checkpoint; --epochs задаёт итоговый номер эпохи")
+    p.add_argument("--max-train-images", type=int, default=0, help="0 — использовать весь официальный train split")
+    p.add_argument("--max-val-images", type=int, default=0, help="0 — использовать весь официальный validation split")
+    p.add_argument("--amp", action="store_true", help="смешанная точность вычислений, рекомендуется для CUDA")
     return p.parse_args()
 
 
 def main():
     args = parse_args()
     if args.pretrained_backbone and args.backbone != "resnet18":
-        raise ValueError("--pretrained-backbone can only be used with --backbone resnet18")
+        raise ValueError("Параметр --pretrained-backbone можно использовать только с --backbone resnet18")
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -59,7 +59,7 @@ def main():
     val_names = {path.stem for path, _ in val_ds.samples}
     overlap = train_names & val_names
     if overlap:
-        raise ValueError(f"Train/validation image overlap detected ({len(overlap)} names), e.g. {sorted(overlap)[:5]}")
+        raise ValueError(f"Найдены общие изображения в train и validation ({len(overlap)} имён), например: {sorted(overlap)[:5]}")
     train_objects = sum(len(boxes) for _, boxes in train_ds.samples)
     val_objects = sum(len(boxes) for _, boxes in val_ds.samples)
     if args.max_train_images:
@@ -79,22 +79,22 @@ def main():
     start_epoch = 1
     if args.resume_from is not None:
         if not args.resume_from.is_file():
-            raise FileNotFoundError(f"Checkpoint not found: {args.resume_from}")
+            raise FileNotFoundError(f"Checkpoint не найден: {args.resume_from}")
         resume_checkpoint = torch.load(args.resume_from, map_location=device, weights_only=False)
         if "model_state" not in resume_checkpoint:
-            raise ValueError(f"Checkpoint has no model_state: {args.resume_from}")
+            raise ValueError(f"В checkpoint отсутствует model_state: {args.resume_from}")
         checkpoint_backbone = resume_checkpoint.get("model_config", {}).get("backbone", "tiny")
         if checkpoint_backbone != args.backbone:
             raise ValueError(
-                f"Checkpoint uses backbone={checkpoint_backbone}, but --backbone={args.backbone}. "
-                "Resume with the same backbone or start a separate experiment."
+                f"В checkpoint используется backbone={checkpoint_backbone}, но задан --backbone={args.backbone}. "
+                "Продолжайте обучение с тем же backbone или начните отдельный эксперимент."
             )
         model.load_state_dict(resume_checkpoint["model_state"])
         start_epoch = int(resume_checkpoint.get("epoch", 0)) + 1
         if start_epoch > args.epochs:
             raise ValueError(
-                f"Checkpoint is already at epoch {start_epoch - 1}, but --epochs={args.epochs}. "
-                "Set --epochs to a larger final epoch number."
+                f"В checkpoint уже сохранена эпоха {start_epoch - 1}, а --epochs={args.epochs}. "
+                "Укажите в --epochs больший итоговый номер эпохи."
             )
 
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
@@ -106,8 +106,8 @@ def main():
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
         scheduler.load_state_dict(scheduler_state)
     else:
-        # Older checkpoints contain only weights. Position the cosine schedule at
-        # the checkpoint epoch, using --epochs as the final total epoch number.
+        # В старых checkpoint сохранены только веса. Устанавливаем расписание learning rate
+        # на эпоху checkpoint; --epochs задаёт итоговый номер эпохи обучения.
         for group in optimizer.param_groups:
             group["initial_lr"] = args.lr
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
@@ -164,8 +164,8 @@ def main():
 
             checkpoint = {
                 "model_state": model.state_dict(),
-                # The checkpoint already contains all backbone weights; inference
-                # should rebuild the architecture without downloading ImageNet weights.
+                # Checkpoint уже содержит все веса backbone; при инференсе нужно
+                # восстановить архитектуру без повторной загрузки весов ImageNet.
                 "model_config": {"num_classes": 1, "channels": 128, "backbone": args.backbone,
                                  "pretrained_backbone": False},
                 "image_size": args.image_size,

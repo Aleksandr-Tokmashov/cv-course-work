@@ -25,7 +25,7 @@ def main():
         },
     }
     if variant not in variants:
-        raise ValueError(f"DATASET_VARIANT must be one of: {', '.join(variants)}")
+        raise ValueError(f"Значение DATASET_VARIANT должно быть одним из: {', '.join(variants)}")
     config = variants[variant]
     archive = Path(os.getenv("ARCHIVE_PATH", f"data/{config['archive']}"))
     url = os.getenv("ZENODO_URL", config["url"])
@@ -40,7 +40,7 @@ def main():
         response.raise_for_status()
         total = int(response.headers.get("content-length", 0))
         partial = archive.with_suffix(archive.suffix + ".part")
-        with partial.open("wb") as handle, tqdm(total=total, unit="B", unit_scale=True, desc="GWHD 2021") as bar:
+        with partial.open("wb") as handle, tqdm(total=total, unit="B", unit_scale=True, desc="Датасет GWHD 2021") as bar:
             for chunk in response.iter_content(chunk_size=1024 * 1024):
                 if chunk:
                     handle.write(chunk)
@@ -51,17 +51,17 @@ def main():
         for chunk in iter(lambda: handle.read(8 * 1024 * 1024), b""):
             digest.update(chunk)
     if digest.hexdigest() != expected_md5:
-        raise RuntimeError(f"Dataset archive checksum mismatch: expected {expected_md5}, got {digest.hexdigest()}")
+        raise RuntimeError(f"Контрольная сумма архива датасета не совпала: ожидалась {expected_md5}, получена {digest.hexdigest()}")
     with zipfile.ZipFile(archive) as zf:
         root = data_dir.resolve()
         for member in zf.infolist():
             target = (data_dir / member.filename).resolve()
             if target != root and root not in target.parents:
-                raise ValueError(f"Unsafe path in dataset archive: {member.filename}")
+                raise ValueError(f"В архиве обнаружен небезопасный путь: {member.filename}")
         zf.extractall(data_dir)
     expected = list(data_dir.rglob("competition_train.csv"))
     if not expected:
-        raise RuntimeError(f"Archive unpacked but competition_train.csv was not found in {data_dir}")
+        raise RuntimeError(f"Архив распакован, но competition_train.csv не найден в {data_dir}")
     print(f"Dataset ready: {data_dir} ({variant}; {len(expected)} train annotation CSV)")
 
 
