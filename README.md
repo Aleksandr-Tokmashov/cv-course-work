@@ -60,13 +60,7 @@ docker compose run --rm --entrypoint python train \
 
 Для запуска и инференса достаточно Docker Engine и Docker Compose. Python и библиотеки проекта на хост устанавливать не нужно.
 
-По умолчанию используется CPU-сборка PyTorch. Обучение на CPU медленное: в проведённом эксперименте с ResNet-18 восемь эпох заняли около 6 часов 21 минуты на использованной машине. Время зависит от CPU, числа workers, размера изображения и дисковой скорости.
-
-Для GPU нужны NVIDIA GPU, совместимый драйвер NVIDIA и NVIDIA Container Toolkit. Compose override использует CUDA 12.1 сборку PyTorch:
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml run --rm train --amp
-```
+Проект запускается с CPU-сборкой PyTorch и не требует GPU. Обучение на CPU медленное: в проведённом эксперименте с ResNet-18 восемь эпох заняли около 6 часов 21 минуты на использованной машине. Время зависит от CPU, числа workers, размера изображения и дисковой скорости.
 
 ## Обучение
 
@@ -180,7 +174,6 @@ docker compose up --build -d --force-recreate api
 
 - `Dockerfile` устанавливает Python, PyTorch/torchvision и зависимости проекта.
 - `docker-compose.yml` описывает MLflow, скачивание данных, обучение и API.
-- `docker-compose.gpu.yml` добавляет CUDA вариант и GPU runtime.
 - `data/`, `artifacts/`, `mlruns/` подключаются как каталоги хоста и исключены из Git.
 - Версии Python-библиотек закреплены в `requirements.txt`; версии PyTorch/torchvision задаются в Dockerfile.
 
