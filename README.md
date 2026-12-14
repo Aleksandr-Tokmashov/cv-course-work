@@ -30,7 +30,7 @@ scripts/
   download_data.py    Загрузка и безопасная распаковка GWHD
   inspect_data.py     Проверка split-ов и разметки
   train.py            Обучение и сохранение checkpoints
-  evaluate.py         Оценка checkpoint и визуальные примеры
+  evaluate.py         Оценка checkpoint и сохранение метрик
   sweep_thresholds.py Перебор порогов confidence
 reports/
   REPORT_TEMPLATE.md  Шаблон отчёта
@@ -104,7 +104,7 @@ docker compose run --rm --no-deps --entrypoint python train \
   --split val --thresholds 0.05 0.1 0.15 0.2 0.3 0.4 0.5
 ```
 
-Метрики и sweep JSON сохраняются рядом с checkpoint; изображения с предсказаниями записываются в папку `examples_<split>`.
+Метрики и sweep JSON сохраняются рядом с checkpoint. Для визуализации рамок на отдельном изображении используйте API `POST /predict/visualize`.
 
 ## Результаты экспериментов
 
