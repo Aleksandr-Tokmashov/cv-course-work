@@ -34,7 +34,6 @@ def parse_args():
                    help="tiny — собственная базовая модель; resnet18 — эксперимент с transfer learning")
     p.add_argument("--pretrained-backbone", action="store_true",
                    help="инициализировать ResNet-18 весами ImageNet")
-    p.add_argument("--amp", action="store_true", help="смешанная точность вычислений для CUDA")
     return p.parse_args()
 
 
@@ -48,10 +47,7 @@ def main():
     random.seed(args.seed)
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(args.seed)
-        torch.backends.cudnn.benchmark = True
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu")
 
     train_ds = GWHDataset(args.data_dir, "train", args.image_size, augment=True)
     val_ds = GWHDataset(args.data_dir, "val", args.image_size, augment=False)
@@ -68,11 +64,11 @@ def main():
     val_objects = sum(len(boxes) for _, boxes in val_ds.samples)
     train_loader = DataLoader(
         train_ds, args.batch_size, shuffle=True, num_workers=args.workers,
-        pin_memory=device.type == "cuda", collate_fn=collate_fn,
+        collate_fn=collate_fn,
     )
     val_loader = DataLoader(
         val_ds, args.batch_size, shuffle=False, num_workers=args.workers,
-        pin_memory=device.type == "cuda", collate_fn=collate_fn,
+        collate_fn=collate_fn,
     )
 
     model = FCOS(
@@ -81,7 +77,6 @@ def main():
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
-    scaler = torch.amp.GradScaler("cuda", enabled=args.amp and device.type == "cuda")
 
     best_dir = Path(args.output_dir) / "best"
     best_dir.mkdir(parents=True, exist_ok=True)
@@ -111,8 +106,7 @@ def main():
 
         for epoch in range(1, args.epochs + 1):
             train_metrics = train_epoch(
-                model, train_loader, optimizer, device, scaler,
-                args.amp and device.type == "cuda",
+                model, train_loader, optimizer, device,
             )
             val_metrics = evaluate(model, val_loader, device, args.image_size)
             scheduler.step()

@@ -48,7 +48,7 @@ def main():
     if not args.thresholds or any(value < 0 or value > 1 for value in args.thresholds):
         raise ValueError("Пороги должны находиться в диапазоне от 0 до 1")
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu")
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
     image_size = int(checkpoint["image_size"])
     model = FCOS(**checkpoint.get("model_config", {})).to(device)

@@ -154,7 +154,7 @@ def evaluate(model: torch.nn.Module, loader, device: torch.device, image_size: i
             "count_mae": count_abs_error / max(image_count, 1)}
 
 
-def train_epoch(model, loader, optimizer, device, scaler=None, amp: bool = False):
+def train_epoch(model, loader, optimizer, device):
     model.train()
     sums = {"classification": 0.0, "box": 0.0, "centerness": 0.0}
     batches = 0
@@ -162,19 +162,11 @@ def train_epoch(model, loader, optimizer, device, scaler=None, amp: bool = False
     for images, targets in progress:
         images = images.to(device)
         optimizer.zero_grad(set_to_none=True)
-        with torch.autocast(device_type=device.type, enabled=amp):
-            losses = compute_losses(model(images), targets)
-            loss = sum(losses.values())
-        if scaler is not None and amp:
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
-            scaler.step(optimizer)
-            scaler.update()
-        else:
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
-            optimizer.step()
+        losses = compute_losses(model(images), targets)
+        loss = sum(losses.values())
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 10.0)
+        optimizer.step()
         for key, value in losses.items():
             sums[key] += float(value.detach())
         batches += 1

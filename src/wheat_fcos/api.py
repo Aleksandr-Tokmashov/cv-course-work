@@ -14,7 +14,7 @@ from .model import FCOS
 
 app = FastAPI(title="Wheat head FCOS inference", version="1.0.0")
 model: FCOS | None = None
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+device = torch.device("cpu")
 image_size = int(os.getenv("IMAGE_SIZE", "512"))
 checkpoint_run_id: str | None = None
 

@@ -74,7 +74,7 @@ def main():
     p.add_argument("--batch-size", type=int, default=2)
     p.add_argument("--workers", type=int, default=4)
     args = p.parse_args()
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("cpu")
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
     size = int(checkpoint["image_size"])
     model = FCOS(**checkpoint.get("model_config", {})).to(device)
