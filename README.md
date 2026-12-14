@@ -9,7 +9,7 @@
 - Три головы FCOS: класс, расстояния до сторон рамки LTRB и centerness.
 - Самостоятельные назначение точек разметке, focal loss, IoU loss и centerness loss.
 - Декодирование рамок и NMS.
-- Обучение с сохранением лучшего и последнего checkpoint, продолжением обучения и логированием в MLflow.
+- Обучение с сохранением лучшего checkpoint и логированием в MLflow.
 - Оценка качества, визуальные примеры и подбор confidence threshold.
 - FastAPI-сервис для инференса.
 - Docker Compose для подготовки данных, обучения, трекинга экспериментов и запуска API.
@@ -33,7 +33,6 @@ scripts/
   evaluate.py         Оценка checkpoint и визуальные примеры
   sweep_thresholds.py Перебор порогов confidence
 reports/
-  Пояснение_кода.md   Подробный разбор кода и план защиты
   REPORT_TEMPLATE.md  Шаблон отчёта
 ```
 
@@ -84,15 +83,7 @@ docker compose run --rm train \
 
 Первый запуск ResNet-18 скачивает начальные веса ImageNet. Checkpoint-ы и результаты сохраняются в `artifacts/`, подключённом как том; удаление контейнера их не удаляет.
 
-Параметр `--epochs` задаёт конечное общее число эпох. Чтобы продолжить обучение из сохранённого состояния, передайте checkpoint через `--resume-from` и укажите больший итоговый номер эпохи:
-
-```bash
-docker compose run --rm train \
-  --epochs 12 --resume-from /app/artifacts/experiment_resnet18/last/model.pt \
-  --output-dir /app/artifacts/experiment_resnet18
-```
-
-`best/model.pt` — checkpoint с лучшей validation mAP@0.5. `last/model.pt` — последнее состояние, включая optimizer и scheduler, для продолжения обучения.
+Параметр `--epochs` задаёт число эпох нового запуска. Каждый запуск начинает обучение с нуля; продолжение из checkpoint не поддерживается. Для отдельных экспериментов указывайте разные значения `--output-dir`, чтобы не смешивать результаты. Лучший по validation mAP@0.5 checkpoint сохраняется в `best/model.pt`; история, метрики, график и MLflow run ID сохраняются рядом.
 
 ## Оценка и выбор порога
 
