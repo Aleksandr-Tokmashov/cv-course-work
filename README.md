@@ -32,8 +32,6 @@ scripts/
   train.py            Обучение и сохранение checkpoints
   evaluate.py         Оценка checkpoint и сохранение метрик
   sweep_thresholds.py Перебор порогов confidence
-reports/
-  REPORT_TEMPLATE.md  Шаблон отчёта
 ```
 
 ## Данные
